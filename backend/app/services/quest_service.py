@@ -187,7 +187,7 @@ async def list_quests(
         and (current_user.role == "admin" or current_user.id == user_id)
     )
 
-    if not allow_owner_drafts and status_filter != QuestStatusEnum.draft:
+    if not allow_owner_drafts:
         query += " AND status <> 'draft'"
 
     if status_filter:

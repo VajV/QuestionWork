@@ -282,8 +282,11 @@ async def resolve_dispute(
     _assert_in_transaction(conn)
     now = datetime.now(timezone.utc)
 
-    if resolution_type == ResolutionType.partial and not partial_percent:
-        raise ValueError("partial_percent is required for 'partial' resolution")
+    if resolution_type == ResolutionType.partial:
+        if partial_percent is None:
+            raise ValueError("partial_percent is required for 'partial' resolution")
+        if not 1 <= partial_percent <= 99:
+            raise ValueError("partial_percent must be between 1 and 99")
 
     dispute = await conn.fetchrow(
         "SELECT id, quest_id, initiator_id, respondent_id, status FROM disputes WHERE id = $1 FOR UPDATE",

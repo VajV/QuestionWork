@@ -311,6 +311,24 @@ def check_level_up(current_xp: int, current_grade: GradeEnum) -> Tuple[bool, Gra
     return (level_up, new_grade, estimated_level, promoted_through)
 
 
+def grade_for_xp(current_xp: int) -> GradeEnum:
+    """Canonical grade for a given XP total.
+
+    Unlike :func:`check_level_up` (which only ever promotes upward from the
+    current grade), this recomputes the grade from scratch starting at novice,
+    so it also returns a *lower* grade when XP has been reduced — e.g. an admin
+    XP revoke. Keeps grade consistent with xp/level in both directions.
+    """
+    grade = GradeEnum.novice
+    while True:
+        threshold = GRADE_XP_THRESHOLDS.get(grade)
+        if threshold is not None and current_xp >= threshold:
+            grade = GRADE_PROMOTION[grade]
+        else:
+            break
+    return grade
+
+
 # ────────────────────────────────────────────
 # Stat growth on level-up
 # ────────────────────────────────────────────

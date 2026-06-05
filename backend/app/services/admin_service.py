@@ -19,7 +19,7 @@ from typing import Optional, List, Dict, Any
 import asyncpg
 
 from app.core.config import settings
-from app.core.rewards import check_level_up, calculate_xp_to_next, allocate_stat_points, GRADE_XP_THRESHOLDS
+from app.core.rewards import check_level_up, calculate_xp_to_next, allocate_stat_points, GRADE_XP_THRESHOLDS, grade_for_xp
 from app.core.classes import calculate_perk_points_available, get_class_config
 from app.models.user import GradeEnum
 from app.models.quest import QuestStatusEnum
@@ -403,7 +403,7 @@ async def approve_withdrawal(
     _assert_in_transaction(conn)
 
     tx = await conn.fetchrow(
-        "SELECT id, type, status FROM transactions WHERE id = $1 FOR UPDATE",
+        "SELECT id, type, status, user_id, amount, currency FROM transactions WHERE id = $1 FOR UPDATE",
         transaction_id,
     )
     if not tx:
@@ -471,7 +471,7 @@ async def reject_withdrawal(
     _assert_in_transaction(conn)
 
     tx = await conn.fetchrow(
-        "SELECT id, type, status FROM transactions WHERE id = $1 FOR UPDATE",
+        "SELECT id, type, status, user_id, amount, currency FROM transactions WHERE id = $1 FOR UPDATE",
         transaction_id,
     )
     if not tx:
@@ -991,6 +991,10 @@ async def grant_xp(
     # Check level-up
     grade_enum = GradeEnum(old_grade)
     level_up, new_grade_enum, new_level, _ = check_level_up(new_xp, grade_enum)
+    # check_level_up only promotes; on an XP revoke (negative amount) the grade
+    # must also be able to drop, so recompute it canonically from the new XP.
+    if amount < 0:
+        new_grade_enum = grade_for_xp(new_xp)
     new_grade = new_grade_enum.value
     xp_to_next_val = calculate_xp_to_next(new_xp, new_grade_enum)
 
